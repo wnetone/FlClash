@@ -384,6 +384,7 @@ jobs:
         env:
           VERSION_NAME: ${{ needs.meta.outputs.version_name }}
           RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           expected=(
@@ -410,10 +411,19 @@ jobs:
           cat "dist/FlClash-${VERSION_NAME}-SHA256SUMS"
           ls -lh dist/
 
-          upstream_body="$(curl -fsSL \
+          upstream_repo="$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/Vialibrex/FlClash/releases/tags/${RELEASE_TAG}" \
-            | jq -r '.body // empty' || true)"
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}" \
+            | jq -r '.parent.full_name // empty' || true)"
+          upstream_body=""
+          if [[ -n "$upstream_repo" ]]; then
+            upstream_body="$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${upstream_repo}/releases/tags/${RELEASE_TAG}" \
+              | jq -r '.body // empty' || true)"
+          fi
           if [[ -n "$upstream_body" ]]; then
             printf '%s\n' "$upstream_body" | awk '/^<div align=center>/{exit} {print}' > release.md
           fi

@@ -9,9 +9,6 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
-env:
-  UPSTREAM_REPO: Vialibrex/FlClash
-
 jobs:
   sync:
     name: Check & Sync Upstream Release
@@ -30,10 +27,17 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
+          upstream_repo="$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}" | jq -r '.parent.full_name // empty')"
+          test -n "$upstream_repo" || { echo "::error::Failed to resolve parent upstream repository"; exit 1; }
+          echo "Resolved upstream repository: ${upstream_repo}"
+
           upstream_json="$(curl -fsSL \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest")"
+            "https://api.github.com/repos/${upstream_repo}/releases/latest")"
 
           tag="$(jq -r '.tag_name // empty' <<< "$upstream_json")"
           draft="$(jq -r '.draft' <<< "$upstream_json")"
@@ -72,6 +76,7 @@ jobs:
           echo "New upstream stable release detected: ${tag}"
           {
             echo "needs_sync=true"
+            echo "upstream_repo=${upstream_repo}"
             echo "upstream_tag=${tag}"
           } >> "$GITHUB_OUTPUT"
 
@@ -86,6 +91,7 @@ jobs:
       - name: Replay fork customizations onto upstream release tag
         if: steps.check.outputs.needs_sync == 'true'
         env:
+          UPSTREAM_REPO: ${{ steps.check.outputs.upstream_repo }}
           UPSTREAM_TAG: ${{ steps.check.outputs.upstream_tag }}
         run: |
           set -euo pipefail
