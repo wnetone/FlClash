@@ -9,7 +9,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.core.content.IntentCompat
-import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.PendingCallback
 import com.follow.clash.common.registerReceiverCompat
@@ -58,7 +57,7 @@ internal class AppPackageInstaller(
     fun register(context: Context) {
         context.registerReceiverCompat(
             installStatusReceiver,
-            IntentFilter(INSTALL_STATUS_ACTION),
+            IntentFilter(installStatusAction(application.packageName)),
         )
     }
 
@@ -109,7 +108,8 @@ internal class AppPackageInstaller(
     }
 
     private fun installStatusIntent(sessionId: Int): PendingIntent {
-        val intent = Intent(INSTALL_STATUS_ACTION).setPackage(application.packageName)
+        val intent = Intent(installStatusAction(application.packageName))
+            .setPackage(application.packageName)
         // The installer writes the status into the intent's extras.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_MUTABLE
@@ -147,7 +147,7 @@ internal class AppPackageInstaller(
     }
 
     internal companion object {
-        const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
+        fun installStatusAction(packageName: String) = "$packageName.action.INSTALL_STATUS"
         const val URI_GRANT_FLAGS =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
